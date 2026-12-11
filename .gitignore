@@ -73,3 +73,5 @@ Desktop.ini
 # Local conversation history
 /codex-session.md
 /DOC-20261110-WA0070.pdf
+.vercel
+.env*
