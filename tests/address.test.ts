@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXAMPLES, redactPersonalData, resolveAddress } from '../src/lib/addressResolver';
-import { csvExport, dispatchPayload, normalizeSavedRecords, parsePostcode, processBatch } from '../src/lib/workspace';
+import { csvExport, dispatchPayload, normalizePoint, normalizeSavedRecords, parsePostcode, processBatch } from '../src/lib/workspace';
 
 test('all concept-note examples yield distinct address context without invented postcodes', () => {
   const expected = ['Lokogoma','Benin City','Ikeja'];
@@ -69,6 +69,24 @@ test('malformed saved records cannot crash rendering or preserve raw contact fie
   assert.equal(output[0].point,null);
   assert.ok(!JSON.stringify(output).includes('demo@example.com'));
   assert.ok(!JSON.stringify(output).includes('Secret'));
+});
+
+test('geocoded estimates stay labelled as estimates and never as dispatcher-confirmed points', () => {
+  const result = resolveAddress('Shop 14, Ikeja');
+  const records = normalizeSavedRecords([{ id: result.id, savedAt: result.createdAt, result, point: { latitude: 6.6018, longitude: 3.3515, source: 'geocoded_estimate', label: 'Ikeja, Lagos, Nigeria', placeType: 'place', contact: 'Private Person' } }]);
+  assert.deepEqual(records[0].point, { latitude: 6.6018, longitude: 3.3515, source: 'geocoded_estimate', label: 'Ikeja, Lagos, Nigeria', placeType: 'place' });
+  assert.ok(!JSON.stringify(records).includes('Private Person'));
+  const estimatePayload = dispatchPayload(result, records[0].point);
+  assert.equal(estimatePayload.dispatcher_point, null);
+  assert.equal(estimatePayload.delivery_point, records[0].point);
+  assert.equal((estimatePayload.geocoded_point as { source: string }).source, 'geocoded_estimate');
+  const manualPayload = dispatchPayload(result, { latitude: 6.6018, longitude: 3.3515, source: 'dispatcher_confirmed' });
+  assert.equal((manualPayload.dispatcher_point as { source: string }).source, 'dispatcher_confirmed');
+  assert.equal(manualPayload.geocoded_point, null);
+  assert.equal(normalizePoint({ latitude: 6.6, longitude: 3.35, source: 'unknown' }), null);
+  assert.equal(normalizePoint({ latitude: 999, longitude: 3.35, source: 'geocoded_estimate' }), null);
+  assert.equal(normalizePoint({ latitude: 6.6, longitude: 3.35, source: 'geocoded_estimate', label: 'x'.repeat(500), placeType: 'BAD TYPE' })?.label, 'x'.repeat(200));
+  assert.equal(normalizePoint({ latitude: 6.6, longitude: 3.35, source: 'geocoded_estimate', placeType: 'BAD TYPE' })?.placeType, undefined);
 });
 
 test('restoring a sanitized record preserves its redaction count and allowlists point fields', () => {

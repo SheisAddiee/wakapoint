@@ -25,8 +25,8 @@
 .landing .button.primary { min-height: 48px; font-size: 13px; padding: 13px 21px; border-radius: 7px; }
 .landing-nav .button.primary { min-height: 40px; font-size: 11px; }
 .landing-hero { position: relative; isolation: isolate; padding: 86px 6vw 88px; text-align: center; }
-.landing-hero::before { content: ''; position: absolute; inset: calc(-1 * var(--landing-nav-height)) 0 0; z-index: -1; background: linear-gradient(180deg, rgb(21 21 21 / 45%), rgb(21 21 21 / 65%) 60%, var(--site-bg)), url('../desktop-hero.jpg') center top / cover no-repeat; }
-.light .landing-hero::before { background-image: linear-gradient(180deg, rgb(246 245 241 / 82%), rgb(246 245 241 / 90%) 60%, var(--site-bg)), url('../desktop-hero.jpg'); }
+.landing-hero::before { content: ''; position: absolute; inset: calc(-1 * var(--landing-nav-height)) 0 0; z-index: -1; background: linear-gradient(180deg, rgb(21 21 21 / 45%), rgb(21 21 21 / 65%) 60%, var(--site-bg)), url('/images/desktop-hero.jpg') center top / cover no-repeat; }
+.light .landing-hero::before { background-image: linear-gradient(180deg, rgb(246 245 241 / 82%), rgb(246 245 241 / 90%) 60%, var(--site-bg)), url('/images/desktop-hero.jpg'); }
 .landing-kicker { display: inline-flex; align-items: center; gap: 9px; font-size: 9px; letter-spacing: 1.5px; color: var(--site-muted); line-height: 1.8; }
 .landing-kicker > span { width: 5px; height: 5px; border-radius: 50%; background: var(--site-muted); }
 .landing-hero h1 { font-family: Georgia,'Times New Roman',serif; font-weight: 400; font-size: clamp(45px,5.8vw,78px); letter-spacing: -2.7px; line-height: 1.1; margin-top: 25px; }
@@ -98,8 +98,8 @@
 @media(max-width:700px) { .landing-nav .landing-signin { display: none; } .landing-nav-actions { gap: 10px; } .landing-signup .specular-label > svg { display: none; } }
 /* Phones use the portrait photograph; tablets keep the world map in either orientation. */
 @media (max-width:700px), (hover:none) and (pointer:coarse) and (max-width:1000px) and (max-height:500px) {
-  .landing-hero::before { background-image: linear-gradient(180deg, rgb(21 21 21 / 72%), rgb(21 21 21 / 78%) 60%, var(--site-bg)), url('../mobile-hero.jpg'); }
-  .light .landing-hero::before { background-image: linear-gradient(180deg, rgb(246 245 241 / 82%), rgb(246 245 241 / 90%) 60%, var(--site-bg)), url('../mobile-hero.jpg'); }
+  .landing-hero::before { background-image: linear-gradient(180deg, rgb(21 21 21 / 72%), rgb(21 21 21 / 78%) 60%, var(--site-bg)), url('/images/mobile-hero.jpg'); }
+  .light .landing-hero::before { background-image: linear-gradient(180deg, rgb(246 245 241 / 82%), rgb(246 245 241 / 90%) 60%, var(--site-bg)), url('/images/mobile-hero.jpg'); }
 }
 /* Editorial sections and product detail */
 .landing { min-height: 100svh; }

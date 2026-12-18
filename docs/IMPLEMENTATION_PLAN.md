@@ -1,5 +1,13 @@
 # WakaPoint implementation status
 
+Updated 18 December 2026.
+
+- Hero backgrounds moved from `src/` to `public/images/` with root-absolute CSS URLs; `vite.config.ts` now fails dev/build if required `public/images/` assets are missing (`docs/ASSETS.md`).
+- Mapbox geocoding implemented in `wakapoint-gateway` `geocode` action + frontend `geocodeAddress()` background upgrade; requires redeploying the Edge Function and rebuilding the frontend. `MAPBOX_TOKEN` lives only in Edge Function secrets.
+- Restored `supabase/` functions + SQL and `docs/` that had been deleted from the repo on 27 November.
+- NIPOST postcode validation and Mapbox geocoding are separate systems; activating one does not affect the other.
+- Still pending: live deploy of updated gateway + frontend, verification of `MAPBOX_TOKEN` awareness via `health`, NIPOST/Resend activations from the existing worksheet.
+
 Updated 23 November 2026. Production auth, notifications and server email integration
 were implemented while preserving the supplied wallpapers, editorial landing imagery,
 shared React Bits components, original animation timing and readable wavy theme reveal.

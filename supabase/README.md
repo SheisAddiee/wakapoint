@@ -22,6 +22,46 @@ Auth > Google on 23 November. Fresh real consent/callback verification is pendin
 Resend and NIPOST still require activation below. The connected Vercel account does not expose
 the WakaPoint hosting project; its owner must set public build variables.
 
+**Source note (Dec 2026):** commit `3c9a039d` deleted the `supabase/` source tree and
+`d25c85d4` deleted `docs/`; the SQL, both Edge Function source folders and docs have been
+restored from git history. The deployed `wakapoint-gateway` predates the `geocode` action,
+so redeploy it after deploying the source in this repo.
+
+## Map geocoding (Mapbox) — separate from NIPOST
+
+Map pins are upgraded by the `wakapoint-gateway` `geocode` action, which proxies Mapbox
+Geocoding API server-side with `country=ng&limit=1`. It reads the `MAPBOX_TOKEN` Edge
+Function secret **only inside the Edge Function** (`deps.env('MAPBOX_TOKEN')`); the browser
+never sees the token. The frontend sends the redacted address to the gateway and receives
+only an allowlisted `{ latitude, longitude, place_name, place_type }` object, labelled
+**Geocoded estimate**. A dispatcher-confirmed pin always takes precedence.
+
+Activation checklist:
+
+1. Create a Mapbox token scoped to geocoding; secret `sk.` tokens are supported, as are
+   public `pk.` tokens. Set it as the exact secret name `MAPBOX_TOKEN` in
+   [Edge Function Secrets](https://supabase.com/dashboard/project/twsgnqkxruoqkqwgzjal/functions/secrets),
+   or with `supabase secrets set MAPBOX_TOKEN=... --project-ref twsgnqkxruoqkqwgzjal`.
+   Never put it in a `VITE_` variable or commit it.
+2. Deploy the gateway source restored in this repo:
+   `supabase functions deploy wakapoint-gateway --project-ref twsgnqkxruoqkqwgzjal`.
+   `supabase/functions/wakapoint-gateway/index.ts` is the thin entry; all action handling
+   (including `geocode`) lives in `core.ts`.
+3. Verify `POST { action: "health" }` with a signed-in user JWT returns
+   `data.geocode_configured: true` (the existing `data.configured` field remains the NIPOST
+   flag). Then resolve an address in the workspace: the map should move from the locality
+   centre to "Geocoded estimate" within the 9 s client / 5 s gateway timeout. A missing
+   token returns 503 `upstream_not_configured`; timeout/upstream errors return 503/502 and
+   the UI shows "geocoding unavailable" while keeping the approximate locality fallback.
+4. Rebuild/redeploy the frontend so the live bundle includes `geocodeAddress`.
+
+NIPOST and Mapbox are independent: `NIPOST_API_KEY` enables postcode validation only and
+returns no coordinates; `MAPBOX_TOKEN` enables map geocoding only and does not validate
+postcodes. Setting one has no effect on the other. When `MAPBOX_TOKEN` is absent the map
+honestly falls back to the bundled locality centres (the 26-entry `LOCATIONS` table in
+`src/lib/addressResolver.ts`) labelled "Approximate locality" — it is a fallback, not the
+primary location signal once geocoding is active.
+
 ## Environment setup worksheet
 
 The ignored root **.env.local** contains the working public Supabase URL/key.

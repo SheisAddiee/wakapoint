@@ -204,7 +204,40 @@ test('cloud session, library and authenticated postcode link flow through the ga
   await page.getByRole('tab', { name: 'JSON response' }).click();
   await expect(page.getByRole('tabpanel')).toContainText(code);
   await expect(page.getByRole('tabpanel')).not.toContainText('Private Owner');
-  expect(requests.calls.filter(call => call.url.includes('/functions/')).map(call => call.authorization)).toEqual(['Bearer synthetic-user-access-token-123456789']);
+  const gatewayCalls = requests.calls.filter(call => call.url.includes('/functions/'));
+  expect(gatewayCalls.some(call => call.body.action === 'geocode')).toBe(true);
+  expect(gatewayCalls.some(call => call.body.action === 'lookup')).toBe(true);
+  expect(gatewayCalls.every(call => call.authorization === 'Bearer synthetic-user-access-token-123456789')).toBe(true);
+});
+
+test('background geocoding upgrades the pin to a geocoded estimate and manual confirmation still wins', async ({ page }) => {
+  await mockServices(page, { signedIn: true });
+  await page.unroute('https://tile.openstreetmap.org/**');
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#ddd"/></svg>' }));
+  await page.goto(cloudOrigin + '/', { waitUntil: 'domcontentloaded' });
+  await resolve(page, syntheticAddress);
+  await expect(page.getByText('Geocoded estimate', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('GEOCODED ESTIMATE', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'JSON response' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('geocoded_estimate');
+  await expect(page.getByRole('tabpanel')).toContainText('"dispatcher_point": null');
+  await page.getByRole('button', { name: 'Place delivery pin' }).click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Confirm point' }).click();
+  await expect(page.getByText('Dispatcher-confirmed point', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('CONFIRMED COORDINATES', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'JSON response' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('"source": "dispatcher_confirmed"');
+  await expect(page.getByRole('tabpanel')).toContainText('"geocoded_point": null');
+});
+
+test('geocode failure is visible and keeps the locality fallback', async ({ page }) => {
+  await mockServices(page, { signedIn: true, failGeocode: true });
+  await page.goto(cloudOrigin + '/', { waitUntil: 'domcontentloaded' });
+  await resolve(page, syntheticAddress);
+  await expect(page.getByText('geocoding unavailable', { exact: false })).toBeVisible();
+  await expect(page.getByText('APPROXIMATE LOCALITY', { exact: true })).toBeVisible();
 });
 
 test('upstream failure stays actionable and cannot be attached as a verified code', async ({ page }) => {

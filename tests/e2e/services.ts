@@ -8,7 +8,7 @@ export const preferences = { version: 1, role: 'dispatch', city: 'Abuja', firstT
 export const token = 'synthetic-user-access-token-123456789';
 const session = { access_token: token, refresh_token: 'synthetic-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: 'bearer', user: { id: 'synthetic-user', email, aud: 'authenticated', role: 'authenticated', user_metadata: {} as Record<string, unknown> } };
 
-export async function mockServices(page: Page, options: { signedIn?: boolean; metadata?: Record<string, unknown>; invalidCode?: boolean; failOnboarding?: boolean; failLoad?: boolean; failSave?: boolean; failLookup?: boolean; googleDisabled?: boolean; expiredSession?: boolean; notificationError?: boolean; notifications?: Record<string, unknown>[] } = {}) {
+export async function mockServices(page: Page, options: { signedIn?: boolean; metadata?: Record<string, unknown>; invalidCode?: boolean; failOnboarding?: boolean; failLoad?: boolean; failSave?: boolean; failLookup?: boolean; failGeocode?: boolean; googleDisabled?: boolean; expiredSession?: boolean; notificationError?: boolean; notifications?: Record<string, unknown>[] } = {}) {
   let user = { ...session.user, user_metadata: options.metadata ?? { wakapoint: { ...preferences, tutorial: 'skipped' } } };
   const calls: { url: string; method: string; body: Record<string, unknown>; authorization: string }[] = [];
   let saved: Record<string, unknown>[] = [];
@@ -16,12 +16,16 @@ export async function mockServices(page: Page, options: { signedIn?: boolean; me
   let failLoad = options.failLoad;
   let failSave = options.failSave;
   if (options.signedIn) await page.addInitScript(seed => { if (!localStorage.getItem('sb-wakapoint-test-auth-token')) localStorage.setItem('sb-wakapoint-test-auth-token', JSON.stringify(seed)); }, { ...session, user });
-  const env: Record<string, string> = { WAKAPOINT_ALLOWED_ORIGINS: origin, SUPABASE_URL: 'https://wakapoint-test.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'synthetic_server_key', NIPOST_API_KEY: 'nipost_test_synthetic_key' };
+  const env: Record<string, string> = { WAKAPOINT_ALLOWED_ORIGINS: origin, SUPABASE_URL: 'https://wakapoint-test.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'synthetic_server_key', NIPOST_API_KEY: 'nipost_test_synthetic_key', MAPBOX_TOKEN: 'pk.test_synthetic_mapbox_token' };
   const gateway = createGateway({ env: name => env[name], fetch: (async (url: RequestInfo | URL) => {
     if (String(url).endsWith('/auth/v1/user')) return Response.json({ id: user.id });
     if (String(url).includes('wakapoint_consume_limit')) return Response.json(true);
     if (String(url).includes('wakapoint_cache_get')) return Response.json(null);
     if (String(url).includes('wakapoint_cache_put')) return new Response(null, { status: 204 });
+    if (String(url).startsWith('https://api.mapbox.com/geocoding/')) {
+      if (options.failGeocode) return Response.json({ message: 'upstream error' }, { status: 500 });
+      return Response.json({ features: [{ place_type: ['poi'], place_name: 'Wuse Market, Abuja, Nigeria', center: [7.4648, 9.0769] }] });
+    }
     return options.failLookup ? Response.json({ error: 'private upstream details' }, { status: 402 }) : Response.json({ data: { postcode, valid: true, owner: 'Private Owner', administrative_address: { state_name: 'FCT' } } });
   }) as typeof fetch });
   await page.route('https://wakapoint-test.supabase.co/**', async route => {

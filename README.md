@@ -28,11 +28,21 @@ Open http://localhost:3000. The public landing page leads to signup or sign-in. 
 
 Local extraction is a deterministic rule-based extractor, not a trained AI model or verified building geocoder. Coverage measures extracted context groups, not accuracy. Bundled coordinates are locality centres; a dispatcher-confirmed pin is not official geospatial verification. No postcode is generated from a narrative address.
 
+## Static assets
+
+Landing and workspace imagery lives under `public/images/` and is referenced by root-absolute URLs (for example `/images/desktop-hero.jpg`). The two hero backgrounds (`desktop-hero.jpg`, `mobile-hero.jpg`) are required by `src/landing.css`; `vite.config.ts` fails `npm run dev` and `npm run build` if any required asset is missing, so a blank hero cannot ship silently again. See [docs/ASSETS.md](docs/ASSETS.md) for the full manifest.
+
 ## Supabase and NIPOST setup
 
 Copy the root [.env.example](.env.example) to `.env.local` and set the Supabase project URL and **publishable** key. Restart Vite. These are public application values; no credential form appears in the product.
 
-Follow [supabase/README.md](supabase/README.md) to enable email codes and Google, configure redirect URLs, apply [supabase/sql/schema.sql](supabase/sql/schema.sql), and deploy the gateway with its server-side NIPOST secret. Configure the email template to send `{{ .Token }}` for code entry. Google client secrets and NIPOST keys belong in provider settings and Edge Function secrets, never in `VITE_` variables.
+Follow [supabase/README.md](supabase/README.md) to enable email codes and Google, configure redirect URLs, apply [supabase/sql/schema.sql](supabase/sql/schema.sql), and deploy the gateway with its server-side NIPOST and Mapbox secrets. Configure the email template to send `{{ .Token }}` for code entry. Google client secrets, NIPOST keys and `MAPBOX_TOKEN` belong in provider settings and Edge Function secrets, never in `VITE_` variables.
+
+### Postcode verification vs. map geocoding (separate systems)
+
+NIPOST is a postcode validator/lookup only: it answers whether a five-part NIPOST digital postcode exists and optionally returns administrative/address text. **It returns no coordinates and never feeds the map pin.** Map coordinates come from a separate path: the gateway's `geocode` action proxies a country-scoped (`country=ng`) Mapbox Geocoding request server-side using the `MAPBOX_TOKEN` Edge Function secret, and the workspace upgrades the pin in the background from the locality-centre fallback to a **Geocoded estimate** when a match is returned. A dispatcher-confirmed pin always wins over the geocoded estimate.
+
+Activating `NIPOST_API_KEY` has zero effect on map pins, and configuring `MAPBOX_TOKEN` has zero effect on postcode verification. Until `MAPBOX_TOKEN` is set, the map honestly falls back to the bundled locality centres and labels them **Approximate locality**; until `NIPOST_API_KEY` is set, postcode verification returns "awaiting service activation". Neither one can substitute for the other.
 
 The WakaPoint database and both Edge Functions were deployed on 22 November 2026. Owner isolation and rollback were tested remotely. Google OAuth, Resend delivery, NIPOST credentials and Vercel public build configuration still require activation; see supabase/README.md. The local public Supabase configuration is working, while missing private credentials have REPLACE_ME placeholders in the ignored supabase/.env.local worksheet.
 

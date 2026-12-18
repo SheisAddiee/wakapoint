@@ -1,6 +1,7 @@
 import { resolveAddress, type AddressResult } from './addressResolver';
 
-export interface ConfirmedPoint { latitude: number; longitude: number; source: 'dispatcher_confirmed'; }
+export type PointSource = 'dispatcher_confirmed' | 'geocoded_estimate';
+export interface ConfirmedPoint { latitude: number; longitude: number; source: PointSource; label?: string; placeType?: string; }
 export interface SavedAddress { id: string; savedAt: string; result: AddressResult; point: ConfirmedPoint | null; postcode: string | null; }
 export type View = 'resolve' | 'batch' | 'saved' | 'postcode' | 'developers' | 'privacy';
 export function parsePostcode(value: string) {
@@ -8,8 +9,28 @@ export function parsePostcode(value: string) {
   const match = /^([A-Z]{2})(0[1-9]|[1-9]\d)([A-Z][A-Z0-9]{2})([A-Z]{2})(0[1-9]|[1-9]\d)$/.exec(compact);
   return match ? { canonical: match.slice(1).join('-'), segments: match.slice(1) } : null;
 }
+export function normalizePoint(candidate: unknown): ConfirmedPoint | null {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
+  const value = candidate as Record<string, unknown>;
+  if (value.source !== 'dispatcher_confirmed' && value.source !== 'geocoded_estimate') return null;
+  if (typeof value.latitude !== 'number' || !Number.isFinite(value.latitude) || Math.abs(value.latitude) > 90 || typeof value.longitude !== 'number' || !Number.isFinite(value.longitude) || Math.abs(value.longitude) > 180) return null;
+  const point: ConfirmedPoint = { latitude: value.latitude, longitude: value.longitude, source: value.source };
+  if (value.source === 'geocoded_estimate') {
+    if (typeof value.label === 'string' && value.label.trim()) point.label = value.label.trim().slice(0, 200);
+    if (typeof value.placeType === 'string' && /^[a-z_]{1,30}$/.test(value.placeType)) point.placeType = value.placeType;
+  }
+  return point;
+}
 export function dispatchPayload(result: AddressResult, point: ConfirmedPoint | null = null, postcode: string | null = null) {
-  return { ...result.json, dispatcher_point: point, nipost_digital_postcode: postcode, directions: result.directions, units: result.units };
+  return {
+    ...result.json,
+    delivery_point: point,
+    dispatcher_point: point?.source === 'dispatcher_confirmed' ? point : null,
+    geocoded_point: point?.source === 'geocoded_estimate' ? point : null,
+    nipost_digital_postcode: postcode,
+    directions: result.directions,
+    units: result.units,
+  };
 }
 export function downloadFile(filename: string, data: string, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -34,8 +55,7 @@ export function normalizeSavedRecords(data: unknown): SavedAddress[] {
         result.redactedCount = Math.max(result.redactedCount, priorCount);
         result.json.privacy = { ...(result.json.privacy as Record<string, unknown>), redacted_items: result.redactedCount };
       }
-      const candidate = item.point;
-      const point: ConfirmedPoint | null = candidate?.source === 'dispatcher_confirmed' && typeof candidate.latitude === 'number' && Number.isFinite(candidate.latitude) && Math.abs(candidate.latitude) <= 90 && typeof candidate.longitude === 'number' && Number.isFinite(candidate.longitude) && Math.abs(candidate.longitude) <= 180 ? { latitude: candidate.latitude, longitude: candidate.longitude, source: 'dispatcher_confirmed' } : null;
+      const point = normalizePoint(item.point);
       return [{ id:item.id,savedAt:item.savedAt,result,point,postcode:typeof item.postcode === 'string' ? parsePostcode(item.postcode)?.canonical ?? null : null }];
     } catch { return []; }
   });
