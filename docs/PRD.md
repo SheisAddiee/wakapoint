@@ -23,7 +23,7 @@ The user requested a black-and-grey geospatial workspace for the NIPOST Hackatho
 - Unknown/conflicting localities surface review guidance, and map outages prevent new street-map pin placement.
 - The production workspace starts empty and has no demo-auth bypass; owner RLS protects cloud records. Unconfigured development can use explicitly enabled local preview profiles.
 - Account notifications persist read status, enforce account ownership and prevent user-authored content. New saves and verified-account setup generate notifications without including addresses.
-- Auth emails support codes and cross-device links; Resend verifies signed requests, validates redirects and prevents duplicate delivery during retries.
+- Auth emails support codes and cross-device links through Supabase Auth's built-in mailer (no custom sending domain or Resend dependency).
 - Landing features, FAQs and role descriptions are functional; theme preferences persist across visits. Hero and navbar share the desktop wallpaper on tablets/larger devices and the mobile wallpaper on phones, with readable overlays in both themes.
 - Marketing entrances use opacity/transform, keyboard navigation is immediate, and reduced motion removes movement. Session loading reflects the actual auth request.
 - Relevant type, unit, build and browser checks pass, with hosted/physical-device limits reported separately.
@@ -32,4 +32,4 @@ The user requested a black-and-grey geospatial workspace for the NIPOST Hackatho
 
 The implementation does not claim trained NER, nationwide building-level geocoding, calculated routes, legally certified privacy compliance, or achieved benchmark targets from the concept note. Team roles/permissions, account deletion, payments, cross-tab conflict resolution and automated dispatch are outside the current scope.
 
-The WakaPoint database and functions are deployed. Google is enabled in Supabase; real consent/callback verification remains pending. Live Resend and NIPOST require provider credentials and activation. Frontend production configuration must be set through the WakaPoint hosting account. Account deletion and cross-tab conflict handling remain open launch decisions.
+The WakaPoint database and gateway function are deployed. Google is enabled in Supabase; real consent/callback verification remains pending. Live NIPOST requires provider credentials and activation. Mapbox geocoding is implemented server-side via MAPBOX_TOKEN and requires the gateway redeploy. Auth email uses Supabase's default mailer (Resend removed; no custom domain). Frontend production configuration must be set through the WakaPoint hosting account. Account deletion and cross-tab conflict handling remain open launch decisions.

@@ -11,9 +11,6 @@ if (!token || /REPLACE_ME/.test(token)) {
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   // Add only missing entries. Existing real provider credentials are preserved.
   const placeholders = {
-    RESEND_API_KEY: 're_REPLACE_ME',
-    WAKAPOINT_EMAIL_FROM: 'WakaPoint <auth@REPLACE_ME.example>',
-    SEND_EMAIL_HOOK_SECRET: 'v1,whsec_REPLACE_ME',
     NIPOST_API_KEY: 'nipost_test_REPLACE_ME',
     WAKAPOINT_SITE_URL: 'https://wakapoint.vercel.app',
     WAKAPOINT_ALLOWED_ORIGINS: 'https://wakapoint.vercel.app,http://localhost:3000,http://127.0.0.1:3000',

@@ -44,7 +44,7 @@ NIPOST is a postcode validator/lookup only: it answers whether a five-part NIPOS
 
 Activating `NIPOST_API_KEY` has zero effect on map pins, and configuring `MAPBOX_TOKEN` has zero effect on postcode verification. Until `MAPBOX_TOKEN` is set, the map honestly falls back to the bundled locality centres and labels them **Approximate locality**; until `NIPOST_API_KEY` is set, postcode verification returns "awaiting service activation". Neither one can substitute for the other.
 
-The WakaPoint database and both Edge Functions were deployed on 22 November 2026. Owner isolation and rollback were tested remotely. Google OAuth, Resend delivery, NIPOST credentials and Vercel public build configuration still require activation; see supabase/README.md. The local public Supabase configuration is working, while missing private credentials have REPLACE_ME placeholders in the ignored supabase/.env.local worksheet.
+The WakaPoint database and the gateway Edge Function were deployed on 22 November 2026 (the gateway geocode action was added later and requires redeployment). Owner isolation and rollback were tested remotely. Google OAuth and NIPOST credentials still require activation; see supabase/README.md. Auth emails use Supabase's built-in mailer — Resend/custom-domain sending was removed because no custom domain is available. The local public Supabase configuration is working, while missing private credentials have REPLACE_ME placeholders in the ignored supabase/.env.local worksheet.
 
 ## Checks and deployment
 

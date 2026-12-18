@@ -39,20 +39,21 @@ validates origins/input, applies private rate counters and allowlists upstream f
 Modern secret keys use apikey; legacy service-role JWTs remain supported. Missing
 NIPOST activation is reported honestly.
 
-wakapoint-auth-email validates Standard Webhooks signatures/timestamps before Resend
-calls. Templates cover OTP/link emails, secure email changes and security notices.
-Redirects use explicit origins/paths; provider responses are redacted and Resend
-idempotency keys prevent duplicate delivery during retries. Payloads/keys are not logged.
+Auth emails (codes and cross-device links) use Supabase Auth's built-in mailer; the
+Magic Link template must include `{{ .Token }}`. The previous `wakapoint-auth-email`
+Resend webhook was removed because no custom sending domain is available. No Resend
+secrets or Auth Send Email hook are required.
 
 ## Hosting and status
 
 Public build values: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
-Server secrets: RESEND_API_KEY, WAKAPOINT_EMAIL_FROM, SEND_EMAIL_HOOK_SECRET and
-NIPOST_API_KEY; optional origin/site settings are in supabase/.env.example.
-Google credentials and Auth hook/redirect configuration belong in Supabase settings.
+Server secrets: NIPOST_API_KEY, MAPBOX_TOKEN and optional WAKAPOINT_ALLOWED_ORIGINS;
+see supabase/.env.example.
+Google credentials and Auth redirect configuration belong in Supabase settings.
 
-The database and both functions were deployed to twsgnqkxruoqkqwgzjal on
-22 November 2026. Remote ownership/rollback checks passed. Google is enabled;
-Resend/NIPOST activation and real-user verification remain pending. The Vercel connection
-does not expose WakaPoint; its owner must set the public production build variables.
-Serve dist with the included Vercel rewrites/headers. Details: ../supabase/README.md.
+The database and gateway function were deployed to twsgnqkxruoqkqwgzjal on
+22 November 2026; the geocode action was added in December 2026 and needs a gateway
+redeploy. Remote ownership/rollback checks passed. Google is enabled;
+NIPOST activation and real-user verification remain pending. The Vercel project is
+connected to the repo and auto-deploys from main. Serve dist with the included Vercel
+rewrites/headers. Details: ../supabase/README.md.

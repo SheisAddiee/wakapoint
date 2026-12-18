@@ -9,8 +9,12 @@ Project: **twsgnqkxruoqkqwgzjal**, eu-west-1, https://twsgnqkxruoqkqwgzjal.supab
   grants, paginated history, unread counts and persistent read status. Notification
   text contains no addresses. Existing record upserts do not duplicate notifications.
 - Private postcode rate-limit/cache tables and **wakapoint-gateway** (JWT verified).
-- **wakapoint-auth-email**, an Auth webhook using Standard Webhooks signatures.
 - Restricted execution of the platform's public rls_auto_enable event trigger.
+
+The **wakapoint-auth-email** Resend webhook was removed from the codebase on 18 December
+2026: WakaPoint has no custom sending domain, so auth emails use Supabase's built-in
+mailer instead. Disable/remove any hosted Send Email hook pointing at that function and
+delete the remote `wakapoint-auth-email` function (see "Auth email delivery" below).
 
 Remote rolled-back fixture tests passed: ownership, cross-account isolation,
 invalid-payload/foreign-ID rollback, notification deduplication/read permissions,
@@ -19,13 +23,14 @@ were sent. Local handler tests use synthetic credentials and mock providers.
 
 Google is enabled in the live project, and the user updated its credentials in
 Auth > Google on 23 November. Fresh real consent/callback verification is pending.
-Resend and NIPOST still require activation below. The connected Vercel account does not expose
+NIPOST still requires activation below. The connected Vercel account does not expose
 the WakaPoint hosting project; its owner must set public build variables.
 
 **Source note (Dec 2026):** commit `3c9a039d` deleted the `supabase/` source tree and
-`d25c85d4` deleted `docs/`; the SQL, both Edge Function source folders and docs have been
-restored from git history. The deployed `wakapoint-gateway` predates the `geocode` action,
-so redeploy it after deploying the source in this repo.
+`d25c85d4` deleted `docs/`; the SQL, gateway Edge Function source and docs have been
+restored from git history (the Resend auth-email function was intentionally dropped).
+The deployed `wakapoint-gateway` predates the `geocode` action, so redeploy it after
+deploying the source in this repo.
 
 ## Map geocoding (Mapbox) — separate from NIPOST
 
@@ -66,7 +71,7 @@ primary location signal once geocoding is active.
 
 The ignored root **.env.local** contains the working public Supabase URL/key.
 The ignored **supabase/.env.local** contains clearly marked REPLACE_ME placeholders
-for Resend, NIPOST, the email hook and Google. Replace those locally when available.
+for NIPOST, Mapbox and Google. Replace those locally when available.
 Private credentials must never have a VITE_ prefix or enter Git.
 
 In WakaPoint's Vercel Production environment, copy VITE_SUPABASE_URL and
@@ -126,39 +131,34 @@ from browser history. Persisted sessions are checked with auth.getUser() before
 opening the workspace. Failed/expired callbacks keep private routes protected.
 vercel.json serves /signup, /signin, /login, /dashboard and /auth/callback through the SPA.
 
-## Activate Resend emails
+## Auth email delivery (default Supabase mailer)
 
-1. Verify a domain you control in [Resend](https://resend.com/domains), adding its DNS
-   records. The vercel.app application subdomain is not your owned sending domain.
-2. Create a sending API key, preferably restricted to that verified domain.
-3. Replace RESEND_API_KEY and WAKAPOINT_EMAIL_FROM in supabase/.env.local. Use a real
-   sender on the verified domain. Save both in [Edge Function Secrets](https://supabase.com/dashboard/project/twsgnqkxruoqkqwgzjal/functions/secrets).
-4. Prepare a **Send Email** HTTPS hook in [Auth Hooks](https://supabase.com/dashboard/project/twsgnqkxruoqkqwgzjal/auth/hooks) with this URL:
+Resend and the `wakapoint-auth-email` Send Email hook were removed because WakaPoint has
+no custom sending domain. Email OTP/link authentication uses Supabase Auth's built-in
+mailer, which requires no extra secrets or function.
 
-   ~~~text
-   https://twsgnqkxruoqkqwgzjal.supabase.co/functions/v1/wakapoint-auth-email
-   ~~~
+1. In [Auth > Providers](https://supabase.com/dashboard/project/twsgnqkxruoqkqwgzjal/auth/providers),
+   keep **Email** enabled and remove/disable any **Custom SMTP** settings if present.
+2. In [Auth > Hooks](https://supabase.com/dashboard/project/twsgnqkxruoqkqwgzjal/auth/hooks),
+   disable/remove any **Send Email** hook pointing at
+   `https://twsgnqkxruoqkqwgzjal.supabase.co/functions/v1/wakapoint-auth-email`.
+   An enabled hook replaces the default mailer.
+3. Delete the retired remote function (optional but tidy):
+   `supabase functions delete wakapoint-auth-email --remote=twsgnqkxruoqkqwgzjal`,
+   or remove it from Dashboard > Edge Functions. Remove hosted secrets
+   `RESEND_API_KEY`, `WAKAPOINT_EMAIL_FROM` and `SEND_EMAIL_HOOK_SECRET` if they exist.
+4. In Auth > Email Templates > **Magic Link**, include `{{ .Token }}` so the six-digit
+   code is sent; include `{{ .ConfirmationURL }}` as well if cross-device links are
+   wanted. The UI accepts either a code or a link.
+5. Set a 6–8 digit OTP and sensible expiry/rate limits in Auth. The frontend uses a
+   60-second resend cooldown; hosted limits remain authoritative.
+6. Test signup delivery to your own account, code entry, links on a second browser,
+   resend/expiry, reload and sign-out/re-entry.
 
-5. Generate its secret and save SEND_EMAIL_HOOK_SECRET in Edge Function Secrets,
-   preserving the v1,whsec_ prefix. Enable/save the hook only after all three real
-   values are present. Keep Email enabled. An enabled hook replaces SMTP.
-6. Set a 6–8 digit OTP and appropriate expiry/rate limits in Auth. The frontend uses
-   a 60-second resend cooldown; hosted limits remain authoritative.
-7. Test signup delivery to your own account, code entry, links on a second browser,
-   resend/expiry, reload, sign-out/re-entry and Resend delivery status before launch.
-
-The hook intentionally uses verify_jwt=false because webhook signatures authenticate
-it. It rejects unsigned/tampered/stale/future requests, anonymous users, malformed
-payloads and unsafe redirects. Resend idempotency keys remain stable for retries.
-Provider errors are redacted; no generic public email endpoint exists. Templates
-cover signup/sign-in, invitations, recovery verification, reauthentication, secure
-email changes and Auth security notices. Secure email-change hashes are mapped to
-the correct current/new recipients. Payloads, codes and keys are not logged.
-
-Until activation, Supabase's default mailer applies with delivery restrictions.
-The UI accepts a link or a code. If retaining default SMTP, include both
-{{ .Token }} and {{ .ConfirmationURL }} in the Magic Link template.
-Real Resend delivery is unverified until domain, secrets and hook setup are complete.
+The built-in Supabase mailer is rate-limited and intended for low-volume/testing use;
+without a custom domain, delivery to arbitrary recipients may be restricted. If WakaPoint
+later obtains a verified domain, either configure Supabase Custom SMTP or reintroduce a
+signed Auth Send Email hook in a future change.
 
 ## NIPOST and database reproduction
 
@@ -173,8 +173,9 @@ NIPOST sandbox/live verification remains pending a real key and entitlement.
 For another project apply sql/schema.sql, sql/notifications.sql, sql/security.sql
 (if its public.rls_auto_enable function exists), and sql/rls-performance.sql in order.
 The notifications creation snapshot runs once; use migrations for subsequent changes.
-Hosted changes are recorded in Supabase migration history. Deploy both function
-folders with deno.json and their relative dependencies.
+Hosted changes are recorded in Supabase migration history. Deploy the
+`supabase/functions/wakapoint-gateway` folder with its deno.json and relative
+dependencies (`core.ts` + `index.ts`).
 sql/smoke-test.sql uses transient fixtures and rolls back on success.
 
 ## Operating limits
